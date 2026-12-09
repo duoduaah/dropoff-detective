@@ -2,9 +2,6 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { navigate } from '../router'
 
-// ⚠️ PLANTED DROP-OFF (see eval/GROUND_TRUTH.md). Do not "fix" this.
-// The Create button stays disabled until a workspace is chosen, but the
-// workspace dropdown is hidden inside the collapsed "Advanced settings" section.
 export function NewProject({ onCreate }: { onCreate: (name: string) => void }) {
   const [name, setName] = useState('')
   const [workspace, setWorkspace] = useState('')

@@ -1,0 +1,49 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__userflow__check_user_activity",
+      "mcp__userflow__describe_session",
+      "mcp__userflow__get_dashboard_data",
+      "mcp__userflow__get_flow_analytics",
+      "mcp__userflow__get_flow_details",
+      "mcp__userflow__get_flow_summary",
+      "mcp__userflow__get_user_events",
+      "mcp__userflow__get_user_segments",
+      "mcp__userflow__list_attribute_definitions",
+      "mcp__userflow__list_charts",
+      "mcp__userflow__list_dashboards",
+      "mcp__userflow__list_event_definitions",
+      "mcp__userflow__list_flow_sessions",
+      "mcp__userflow__list_flow_subjects",
+      "mcp__userflow__list_flows",
+      "mcp__userflow__list_inactive_users",
+      "mcp__userflow__list_segments",
+      "mcp__userflow__list_users",
+      "mcp__userflow__query_chart_data",
+      "mcp__userflow__query_flow_metrics",
+      "mcp__userflow__query_usage_metrics",
+      "mcp__userflow__read_resource",
+      "Edit(./agent/runs/**)",
+      "Write(./agent/runs/**)"
+    ],
+    "ask": [
+      "mcp__userflow__duplicate_flow",
+      "mcp__userflow__update_flow",
+      "mcp__userflow__create_or_update_segment",
+      "mcp__userflow__create_or_update_chart",
+      "mcp__userflow__create_or_update_dashboard"
+    ],
+    "deny": [
+      "mcp__userflow__set_flow_publication",
+      "mcp__userflow__set_site_subdomain",
+      "mcp__userflow__apply_labels",
+      "mcp__userflow__create_or_update_label",
+      "mcp__userflow__create_smart_flow",
+      "mcp__userflow__create_flow",
+      "Read(./eval/**)",
+      "Read(./simulate/**)",
+      "Read(**/GROUND_TRUTH.md)",
+      "Edit(./eval/**)"
+    ]
+  }
+}
