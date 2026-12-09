@@ -1,0 +1,15 @@
+{
+  "name": "simulate",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "simulate": "tsx simulate.ts",
+    "diagnose": "tsx diagnose.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "playwright": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0"
+  }
+}

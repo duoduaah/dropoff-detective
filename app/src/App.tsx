@@ -6,22 +6,32 @@ import { Login } from './pages/Login'
 import { Dashboard } from './pages/Dashboard'
 import { NewProject } from './pages/NewProject'
 import { Team } from './pages/Team'
+import { identifyUser, initAnalytics, resetAnalytics, trackEvent } from './analytics'
 import './App.css'
+
+initAnalytics() // runs once, when the app first loads
 
 export default function App() {
   const path = usePath()
   const [user, setUser] = useState<User | null>(getUser())
   const [projects, setProjects] = useState<string[]>([])
 
-  // Logged out? Always go to /login. Logged in and on /login or "/"? Go to the dashboard.
+  // Logged out? Always go to /login. Logged in but on /login or an unknown URL? Go to the dashboard.
   useEffect(() => {
     if (!user && path !== '/login') navigate('/login')
-    if (user && (path === '/login' || path === '/')) navigate('/dashboard')
+    // Any URL we don't know (like /projects) also goes to the dashboard,
+    // so the address bar always matches the page you see.
+    const known = ['/dashboard', '/projects/new', '/team']
+    if (user && !known.includes(path)) navigate('/dashboard')
   }, [user, path])
 
-  // Later (next step): Userflow.js identify() and track() calls go in here.
+  // Tell Userflow who is signed in (on page load and right after login).
+  useEffect(() => {
+    if (user) identifyUser(user)
+  }, [user])
 
   function handleLogout() {
+    resetAnalytics()
     logout()
     setUser(null)
     setProjects([])
@@ -41,9 +51,14 @@ export default function App() {
         </button>
       </header>
       {path === '/projects/new' ? (
-        <NewProject onCreate={(name) => setProjects([...projects, name])} />
+        <NewProject
+          onCreate={(name) => {
+            setProjects([...projects, name])
+            trackEvent('project_created', { project_count: projects.length + 1 })
+          }}
+        />
       ) : path === '/team' ? (
-        <Team onInvite={() => {}} />
+        <Team onInvite={() => trackEvent('teammate_invited')} />
       ) : (
         <Dashboard user={user} projects={projects} />
       )}
