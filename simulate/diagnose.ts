@@ -1,7 +1,8 @@
 import { chromium } from 'playwright'
 
-// One-off helper: signs in a new user, waits for the welcome tour,
-// and reports where Userflow put it on the page (so the simulation can click it).
+// Manual check for Flow 2: signs in a new user, opens New project, then keeps
+// the window open for 90s so YOU can click the tooltip's Next by hand.
+// Every 5s it prints the text of each Userflow iframe, so we can see what changes.
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:5173'
 
 const browser = await chromium.launch({ headless: false })
@@ -11,24 +12,19 @@ await page.fill('#login-name', 'Diag User')
 await page.fill('#login-email', `diag-${Date.now()}@example.com`)
 await page.click('#login-submit')
 await page.waitForURL('**/dashboard')
-console.log('Signed in. Waiting 15s for Userflow...')
+console.log('Signed in. Close the welcome tour by hand, then the script opens New project in 15s...')
 await page.waitForTimeout(15000)
+await page.locator('#new-project-button').dispatchEvent('click')
+console.log('On /projects/new. Now click "Next" on the tooltip yourself. Watching for 90s:')
 
-await page.screenshot({ path: 'diagnose.png', fullPage: true })
-console.log('Frames:', page.frames().map((f) => f.url()))
-for (const frame of page.frames()) {
-  const n = await frame.getByText('Welcome to TaskNest', { exact: false }).count()
-  const buttons = await frame.getByRole('button').allInnerTexts()
-  console.log(`- ${frame.url() || '(main)'}: welcome text found ${n}x; buttons: ${JSON.stringify(buttons)}`)
-}
-const info = await page.evaluate(() => {
-  const all = Array.from(document.querySelectorAll('*'))
-  return {
-    openShadowHosts: all.filter((el) => el.shadowRoot).map((el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '')),
-    iframes: all.filter((el) => el.tagName === 'IFRAME').length,
-    userflowLoaded: typeof (window as any).userflow !== 'undefined',
-    bodyChildren: Array.from(document.body.children).map((el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className ? '.' + String(el.className).split(' ').join('.') : '')),
+for (let t = 0; t < 90; t += 5) {
+  const texts: string[] = []
+  for (const frame of page.frames()) {
+    if (frame === page.mainFrame()) continue
+    const text = (await frame.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').trim()
+    if (text) texts.push(`"${text.slice(0, 80)}"`)
   }
-})
-console.log(JSON.stringify(info, null, 2))
+  console.log(`${t}s: ${texts.join(' / ') || '(no Userflow text)'}`)
+  await page.waitForTimeout(5000)
+}
 await browser.close()

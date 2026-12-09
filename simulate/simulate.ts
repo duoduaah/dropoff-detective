@@ -25,24 +25,50 @@ const P = {
 const chance = (p: number) => Math.random() < p
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms)
 
-// Click a button inside a Userflow flow, if it shows up in time.
+// Click a button inside a Userflow flow step, if that step shows up in time.
 // Userflow draws each popup/tooltip inside its own <iframe> (we found this
-// with diagnose.ts), so we look for the button in every iframe on the page,
-// checking again every 250ms until it appears or we run out of time.
-// Returns false instead of crashing if it never appears.
-async function clickFlowButton(page: Page, name: string, timeoutMs = 8000): Promise<boolean> {
+// with diagnose.ts). Old iframes can linger after a step closes, still holding
+// a button with the same label (e.g. Flow 1's "Next"). So we only click a
+// button in the iframe that is showing the step we expect, identified by a
+// piece of that step's text. Checks every 250ms until timeoutMs.
+async function clickFlowButton(
+  page: Page,
+  stepText: string,
+  buttonName: string,
+  timeoutMs = 10000,
+): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     for (const frame of page.frames()) {
       if (frame === page.mainFrame()) continue // our app's own buttons live here
-      const button = frame.getByRole('button', { name, exact: true }).first()
       try {
+        const showsStep = await frame.getByText(stepText, { exact: false }).first().isVisible()
+        if (!showsStep) continue
+        const button = frame.getByRole('button', { name: buttonName, exact: true }).first()
         if (await button.isVisible()) {
+          await page.waitForTimeout(800) // let tooltips finish sliding into place
           await button.click({ timeout: 2000 })
           return true
         }
       } catch {
         // the iframe went away mid-check (e.g. the step changed); keep looking
+      }
+    }
+    await page.waitForTimeout(250)
+  }
+  return false
+}
+
+// Wait until a Userflow step with this text is showing (in any iframe).
+async function waitForFlowStep(page: Page, stepText: string, timeoutMs = 8000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    for (const frame of page.frames()) {
+      if (frame === page.mainFrame()) continue
+      try {
+        if (await frame.getByText(stepText, { exact: false }).first().isVisible()) return true
+      } catch {
+        // iframe changed mid-check; keep looking
       }
     }
     await page.waitForTimeout(250)
@@ -67,8 +93,8 @@ async function simulateUser(browser: Browser, i: number) {
 
     // 2. Flow 1: welcome tour
     if (chance(P.finishWelcomeTour)) {
-      const next = await clickFlowButton(page, 'Next')
-      const gotIt = next && (await clickFlowButton(page, 'Got it'))
+      const next = await clickFlowButton(page, 'Welcome to TaskNest', 'Next')
+      const gotIt = next && (await clickFlowButton(page, 'Start here', 'Got it'))
       log.push(gotIt ? 'finished welcome' : 'welcome tour not found')
     } else {
       log.push('ignored welcome')
@@ -76,19 +102,29 @@ async function simulateUser(browser: Browser, i: number) {
 
     // 3. Flow 2: create a project (this is where the trap is)
     if (chance(P.startProject)) {
-      // goto instead of clicking, in case a flow overlay is covering the button
-      await page.goto(`${BASE_URL}/projects/new`)
-      await clickFlowButton(page, 'Next') // step 1 tooltip: "Give your project a name"
+      // Click "New project" like a real user. This keeps the page (and Userflow)
+      // loaded; a full page load would make Userflow start up again from scratch.
+      await page.locator('#new-project-button').dispatchEvent('click')
+      await page.waitForURL('**/projects/new')
+      // Step 1 tooltip: "Give your project a name". Allow extra time for it to appear.
+      const sawStep1 = await clickFlowButton(page, 'Give your project', 'Next', 15000)
+      // Check the flow really moved on to step 2, so a silent failure can't hide.
+      const sawStep2 = sawStep1 && (await waitForFlowStep(page, 'Click Create'))
+      log.push(sawStep2 ? 'flow2 step2 shown' : sawStep1 ? 'flow2 step2 NOT SHOWN' : 'flow2 step1 NOT FOUND')
       await page.fill('#project-name', `Project ${i + 1}`)
       await pause(page, 1000 + Math.random() * 2000) // "reading" step 2
 
       if (chance(P.findAdvancedSettings)) {
-        await page.click('#advanced-toggle')
-        await page.selectOption('#project-workspace', 'team')
-        await page.click('#create-project-button')
-        await page.waitForSelector('#project-list')
-        await clickFlowButton(page, 'Done') // step 3: "Project created!"
-        log.push('created project')
+        // A Userflow tooltip can sit on top of these controls, and a normal
+        // click would wait forever for it to move. dispatchEvent sends the
+        // click straight to the element, and Enter in the name field submits
+        // the form, the same as clicking Create.
+        await page.locator('#advanced-toggle').dispatchEvent('click')
+        await page.selectOption('#project-workspace', 'team', { force: true })
+        await page.press('#project-name', 'Enter')
+        await page.waitForSelector('#project-list', { timeout: 10000 })
+        const done = await clickFlowButton(page, 'Project created', 'Done') // step 3
+        log.push(done ? 'created project, saw step 3' : 'created project, step 3 NOT SHOWN')
       } else {
         // Stuck on the grey Create button: give up and leave.
         await pause(page, 2000)
