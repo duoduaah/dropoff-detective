@@ -43,7 +43,9 @@
       "Read(./eval/**)",
       "Read(./simulate/**)",
       "Read(**/GROUND_TRUTH.md)",
-      "Edit(./eval/**)"
+      "Edit(./eval/**)",
+      "Read(./README.md)",
+      "Read(./docs/**)"
     ]
   }
 }
