@@ -4,7 +4,15 @@ An agent workflow, built on **Claude Code + the official [Userflow MCP](https://
 
 I tested it against a drop-off I planted on purpose, so I could check whether its diagnosis is actually right: **it found the right flow, step and cause in 5 of 5 runs** (~81 s and ~$0.83 per run).
 
-🎥 **2-minute video:** _[link coming]_
+**The problem, as Userflow shows it:** everyone who starts "Create your first project" reaches step 2, but only 27% finish.
+
+![Userflow step funnel: 51, 51, 14](docs/imgs/funnel.png)
+
+**What the agent concluded**, with no access to the answer key (from [an eval run's report](agent/runs/eval-20261209-1456-run1.md)):
+
+![Agent report: summary](docs/imgs/agent_summary.png)
+
+![Agent report: diagnosis](docs/imgs/agent_diagnosis.png)
 
 ---
 
